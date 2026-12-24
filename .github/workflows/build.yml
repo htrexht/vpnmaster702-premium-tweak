@@ -1,0 +1,38 @@
+name: build-dylib
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ldid
+        run: brew install ldid
+
+      - name: Build
+        run: |
+          chmod +x build.sh
+          ./build.sh
+
+      - name: Verify
+        run: |
+          file libVPNMpremium.dylib
+          python3 - <<'PY'
+          import struct
+          d = open('libVPNMpremium.dylib','rb').read()
+          magic, cputype, cpusub, ft = struct.unpack_from('<4I', d, 0)
+          print('magic=%08x cputype=%x filetype=%d size=%d' % (magic, cputype, ft, len(d)))
+          assert magic == 0xfeedfacf and cputype == 0x0100000c and ft == 6
+          print('OK arm64 dylib')
+          PY
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: libVPNMpremium
+          path: libVPNMpremium.dylib
+          if-no-files-found: error
